@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Peek · 互動課表與小工具</title>
+
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <meta name="theme-color" content="#A53F2B" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Peek" />
+
+  <style>
+    :root {
+      --bg-cream: #FFF8F0;
+      --bg-soft: #F7F1E8;
+      --primary-red: #A53F2B;
+      --ink-dark: #280004;
+      --pale-green: #E8ECDA;
+      --grid-size: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    html, body {
+      background-color: var(--bg-cream);
+      color: var(--ink-dark);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body.mode-bw {
+      --bg-cream: #FFFFFF;
+      --bg-soft: #FFFFFF;
+      --primary-red: #111111;
+      --ink-dark: #111111;
+      --pale-green: #F0F0F0;
+      background-color: #FFFFFF;
+      background-image:
+        linear-gradient(to right, rgba(0, 0, 0, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+      background-size: var(--grid-size) var(--grid-size);
+    }
+
+    body.mode-bw .widget-urgent { background: #111111; color: #FFFFFF; }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    body.standalone-widget .status-bar,
+    body.standalone-widget .top-bar,
+    body.standalone-widget .drawer,
+    body.standalone-widget .bottom-nav,
+    body.standalone-widget .hide-in-standalone {
+      display: none !important;
+    }
+
+    .standalone-bar { display: none; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    body.standalone-widget .standalone-bar { display: flex; }
+
+    .status-bar { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; padding: 0 4px 6px; }
+    .top-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 56px; }
+    .brand { line-height: 1; display: inline-flex; align-items: center; text-decoration: none; min-width: 0; height: 56px; overflow: visible; }
+    .brand img { height: 126px; width: auto; max-width: none; display: block; object-fit: contain; transform: translateX(-8px); pointer-events: none; }
+
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; position: relative; z-index: 25; }
+    .icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink-dark); background: var(--bg-soft); color: var(--ink-dark); font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+
+    .mode-dropdown { position: relative; }
+    .mode-trigger { border: 2px solid var(--ink-dark); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; background: var(--primary-red); color: var(--bg-cream); }
+    .mode-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 136px; background: var(--bg-cream); border: 2px solid var(--ink-dark); border-radius: 14px; padding: 5px; display: none; flex-direction: column; gap: 4px; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.16); z-index: 120; }
+    .mode-menu.open { display: flex; }
+    .mode-opt { width: 100%; border: none; background: transparent; color: var(--ink-dark); font-size: 12.5px; font-weight: 800; padding: 7px 9px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 7px; text-align: left; }
+    .mode-opt:hover { background: var(--pale-green); }
+    .mode-opt.active { background: var(--primary-red); color: var(--bg-cream); }
+    .mode-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.25); flex-shrink: 0; }
+
+    .drawer { background: var(--bg-soft); border: 2.5px solid var(--ink-dark); border-radius: 20px; padding: 12px; display: none; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .drawer.open { display: flex; }
+    .drawer-title { font-size: 12px; font-weight: 800; color: var(--primary-red); }
+    .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sim-btn { padding: 7px 9px; border-radius: 12px; border: 2px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-weight: 700; font-size: 12px; cursor: pointer; text-align: left; }
+    .sim-btn.active { background: var(--primary-red); color: var(--bg-cream); }
+    .presets { display: flex; gap: 5px; flex-wrap: wrap; }
+    .pickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 11px; font-weight: 700; text-align: center; }
+    .pickers label { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .pickers input[type="color"] { width: 42px; height: 30px; border: 2px solid var(--ink-dark); border-radius: 8px; background: none; cursor: pointer; }
+
+    .tab-content { flex: 1; padding: 2px 0 12px; display: none; flex-direction: column; gap: 11px; }
+    .tab-content.active { display: flex; }
+
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 2px; }
+    .section-head h2 { font-size: 20px; color: var(--primary-red); }
+    .head-btns { display: flex; gap: 6px; align-items: center; }
+    .badge { background: var(--pale-green); border: 2px solid var(--ink-dark); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+
+    .studio-strip { border: 2.5px solid var(--ink-dark); border-radius: 18px; padding: 9px 10px; background: var(--bg-soft); display: flex; flex-direction: column; gap: 7px; }
+    .studio-row { display: flex; justify-content: space-between; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .seg-group { display: flex; gap: 4px; }
+    .seg-btn { padding: 4px 8px; border-radius: 999px; border: 1.8px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-size: 11px; font-weight: 800; cursor: pointer; }
+    .seg-btn.active { background: var(--primary-red); color: var(--bg-cream); }
+
+    .widget-stage { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .w-card { border: 2.5px solid var(--ink-dark); border-radius: 22px; padding: 12px; background: var(--bg-soft); color: var(--ink-dark); position: relative; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; min-height: 138px; transition: transform 0.12s ease; }
+    .w-card:active { transform: scale(0.98); }
+    .w-card.size-s { grid-column: span 1; min-height: 138px; }
+    .w-card.size-m { grid-column: span 2; min-height: 116px; }
+    .w-card.size-l { grid-column: span 2; min-height: 206px; }
+    .w-card.accent { background: var(--primary-red); color: var(--bg-cream); }
+    .w-card.sub { background: var(--pale-green); color: var(--ink-dark); }
+
+    .w-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; opacity: 0.92; }
+    .w-big { font-size: 30px; font-weight: 900; line-height: 1.05; letter-spacing: -0.5px; }
+    .w-mid { font-size: 16.5px; font-weight: 800; }
+    .w-sub { font-size: 11.5px; opacity: 0.9; line-height: 1.35; }
+
+    .mini-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 10.5px; font-weight: 700; margin-top: 6px; }
+    .mini-cal .today { background: var(--primary-red); color: var(--bg-cream); border-radius: 50%; font-weight: 900; }
+
+    .photo-bg { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0.28; pointer-events: none; }
+    .photo-bg.solid { opacity: 1; }
+
+    .widget { border: 2.5px solid var(--ink-dark); border-radius: 18px; padding: 12px 13px; }
+    .widget.clickable { cursor: pointer; }
+    .widget-red { background: var(--primary-red); color: var(--bg-cream); }
+    .widget-soft { background: var(--bg-soft); color: var(--ink-dark); }
+    .widget-green { background: var(--pale-green); color: var(--ink-dark); }
+    .widget-urgent { background: #8B1E13; color: var(--bg-cream); }
+
+    .widget-label { font-size: 11.5px; font-weight: 700; opacity: 0.92; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .widget-main { font-size: 18px; font-weight: 800; margin-bottom: 2px; }
+    .widget-sub { font-size: 12px; line-height: 1.4; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .stat-box { border: 2px solid var(--ink-dark); border-radius: 14px; padding: 9px 6px; background: var(--bg-soft); text-align: center; }
+    .stat-num { font-size: 18px; font-weight: 900; color: var(--primary-red); }
+    .stat-lbl { font-size: 10.5px; font-weight: 700; margin-top: 2px; }
+
+    .mini-btn { padding: 4px 9px; border-radius: 999px; border: 2px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-weight: 700; font-size: 11.5px; cursor: pointer; }
+    .mini-btn:hover { background: var(--pale-green); }
+    .mini-btn.red { background: var(--primary-red); color: var(--bg-cream); }
+    .mini-btn.full { width: 100%; margin-top: 7px; }
+
+    .sym-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.8px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+
+    .stamps { display: flex; justify-content: space-between; margin-top: 5px; }
+    .stamp { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink-dark); background: var(--pale-green); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; }
+    .stamp.done { background: var(--primary-red); color: var(--bg-cream); }
+
+    .progress-track { width: 100%; height: 9px; background: var(--bg-cream); border: 1.5px solid var(--ink-dark); border-radius: 999px; overflow: hidden; margin-top: 7px; }
+    .progress-fill { height: 100%; background: var(--pale-green); transition: width 0.3s ease; }
+
+    .timetable-row, .member-row, .task-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 11px; border: 2px solid var(--ink-dark); border-radius: 15px; background: var(--bg-soft); }
+    .timetable-row { cursor: pointer; }
+    .timetable-row.now { background: var(--primary-red); color: var(--bg-cream); }
+    .timetable-row.free { background: var(--pale-green); }
+    .row-actions { display: flex; align-items: center; gap: 5px; }
+    .task-item.done { opacity: 0.65; text-decoration: line-through; }
+
+    .filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-pill { padding: 4px 10px; border-radius: 999px; border: 2px solid var(--ink-dark); background: var(--bg-soft); color: var(--ink-dark); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .filter-pill.active { background: var(--primary-red); color: var(--bg-cream); }
+
+    .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1.5px dashed rgba(40, 0, 4, 0.25); font-size: 12.5px; font-weight: 700; gap: 6px; }
+    .setting-row:last-child { border-bottom: none; }
+
+    .bento-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; max-height: 150px; overflow-y: auto; }
+    .bento-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 2px solid var(--ink-dark); border-radius: 999px; background: var(--pale-green); font-size: 12px; font-weight: 700; }
+    .bento-tag button { border: none; background: none; font-weight: 900; cursor: pointer; color: var(--primary-red); }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom) + 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 448px;
+      background: var(--primary-red);
+      border: 2.5px solid var(--ink-dark);
+      border-radius: 999px;
+      padding: 5px;
+      display: flex;
+      justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(40, 0, 4, 0.2);
+      z-index: 100;
+      pointer-events: auto;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .nav-btn { flex: 1; background: transparent; border: none; color: var(--bg-cream); font-size: 11.5px; font-weight: 700; padding: 7px 3px; border-radius: 999px; cursor: pointer; pointer-events: auto; }
+    .nav-btn.active { background: var(--bg-cream); color: var(--primary-red); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(40, 0, 4, 0.45); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 200; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--bg-cream); border: 2.5px solid var(--ink-dark); border-radius: 22px; padding: 16px; width: 100%; max-width: 330px; }
+    .modal h3 { color: var(--primary-red); margin-bottom: 10px; font-size: 16px; }
+    .modal input, .modal select { width: 100%; padding: 8px 10px; border: 2px solid var(--ink-dark); border-radius: 10px; margin-bottom: 9px; font-size: 13.5px; background: var(--bg-soft); color: var(--ink-dark); }
+    .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .toast { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); background: var(--ink-dark); color: var(--bg-cream); padding: 6px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; white-space: nowrap; z-index: 300; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast">已更新</div>
+
+  <div class="app-shell">
+    <div class="standalone-bar">
+      <span class="badge" id="standaloneLabel">獨立小工具視窗</span>
+      <button class="mini-btn red" type="button" onclick="exitStandalone()">回到完整 App</button>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusTime">08:10</span>
+      <span id="slotBadgeTop">早八出門</span>
+    </div>
+
+    <div class="top-bar">
+      <a class="brand" href="#home" data-tab="home" aria-label="Peek">
+        <img src="peek-wordmark.png" alt="PEEK" />
+      </a>
+      <div class="header-actions">
+        <div class="mode-dropdown">
+          <button class="mode-trigger" id="modeTriggerBtn" type="button" onclick="toggleModeMenu(event)">
+            <span id="modeTriggerLabel">復古</span> ▾
+          </button>
+          <div class="mode-menu" id="modeMenu">
+            <button class="mode-opt active" data-mode-opt="retro" type="button" onclick="selectVisualMode('retro')">
+              <span class="mode-dot" style="background:#A53F2B;"></span>復古固定
+            </button>
+            <button class="mode-opt" data-mode-opt="bw" type="button" onclick="selectVisualMode('bw')">
+              <span class="mode-dot" style="background:#111111;"></span>黑白網格
+            </button>
+            <button class="mode-opt" data-mode-opt="color" type="button" onclick="selectVisualMode('color')">
+              <span class="mode-dot" style="background:#355C7D;"></span>色彩切換
+            </button>
+          </div>
+        </div>
+        <button class="icon-btn" type="button" onclick="toggleDrawer('paletteDrawer')" title="色彩切換版調色盤">🎨</button>
+        <button class="icon-btn" type="button" onclick="toggleDrawer('simDrawer')" title="時間模擬器">⚙</button>
+      </div>
+    </div>
+
+    <div class="drawer" id="paletteDrawer">
+      <div class="drawer-title">色彩切換版調色盤（不影響復古固定版）</div>
+      <div class="presets">
+        <button class="mini-btn" type="button" onclick="applyColorPreset('brick')">復古磚紅</button>
+        <button class="mini-btn" type="button" onclick="applyColorPreset('mono')">墨黑極簡</button>
+        <button class="mini-btn" type="button" onclick="applyColorPreset('slate')">霧藍書桌</button>
+        <button class="mini-btn" type="button" onclick="applyColorPreset('matcha')">抹茶暖紙</button>
+      </div>
+      <div class="pickers">
+        <label>底色<input type="color" id="cBg" oninput="syncCustomColorTheme()"></label>
+        <label>主色<input type="color" id="cAccent" oninput="syncCustomColorTheme()"></label>
+        <label>文字框<input type="color" id="cInk" oninput="syncCustomColorTheme()"></label>
+        <label>輔助<input type="color" id="cSub" oninput="syncCustomColorTheme()"></label>
+      </div>
+    </div>
+
+    <div class="drawer" id="simDrawer">
+      <div class="drawer-title">Demo 時間模擬與即時天氣</div>
+      <div class="sim-grid">
+        <button class="sim-btn active" data-slot="morning" onclick="setTimeSlot('morning')">08:10 · 早八出門</button>
+        <button class="sim-btn" data-slot="noon" onclick="setTimeSlot('noon')">11:50 · 中午便當</button>
+        <button class="sim-btn" data-slot="afternoon" onclick="setTimeSlot('afternoon')">15:30 · 下午自習</button>
+        <button class="sim-btn" data-slot="night" onclick="setTimeSlot('night')">21:00 · 睡前倒數</button>
+      </div>
+      <div class="sim-grid">
+        <button class="sim-btn" onclick="updateLiveWeather()">定位更新即時天氣</button>
+        <button class="sim-btn" onclick="toggleWeather()">手動切晴天 / 雨天</button>
+      </div>
+      <button class="sim-btn" style="text-align:center;" onclick="resetDemo()">重置 Demo 資料</button>
+    </div>
+
+    <div class="tab-content active" id="tab-home">
+      <div class="studio-strip hide-in-standalone">
+        <div class="studio-row">
+          <div class="seg-group">
+            <button class="seg-btn active" data-surface="home" onclick="setSurface('home')">主螢幕</button>
+            <button class="seg-btn" data-surface="lock" onclick="setSurface('lock')">鎖屏預覽</button>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn" data-size="s" onclick="setWidgetSize('s')">S</button>
+            <button class="seg-btn active" data-size="m" onclick="setWidgetSize('m')">M</button>
+            <button class="seg-btn" data-size="l" onclick="setWidgetSize('l')">L</button>
+          </div>
+        </div>
+        <div class="studio-row">
+          <label class="mini-btn" style="cursor:pointer;">
+            ＋ 照片小工具
+            <input type="file" accept="image/*" style="display:none;" onchange="uploadWidgetPhoto(event)" />
+          </label>
+          <button class="mini-btn" type="button" onclick="exportWidgetPNG()">匯出 PNG</button>
+          <button class="mini-btn red" type="button" onclick="openStandalone('class')">⤢ 獨立視窗</button>
+        </div>
+      </div>
+
+      <div class="widget widget-red" id="lockPreviewBar" style="display:none;">
+        <div class="widget-label"><span>鎖屏即時小工具</span><span id="lockDateBadge">12/23 週三</span></div>
+        <div class="widget-main" id="lockMainText">08:10 · 互動腳本製作 A302</div>
+        <div class="widget-sub" id="lockSubText">降雨 80% 帶傘 · 待交 2 項</div>
+      </div>
+
+      <div class="widget-stage" id="widgetStage">
+        <div class="w-card accent size-m" data-widget-key="class" onclick="openScheduleModal(0)">
+          <div class="w-top"><span>WIDGET · 課表時鐘</span><span>✎ 改教室</span></div>
+          <div>
+            <div class="w-big" id="wClockTime">08:10</div>
+            <div class="w-mid" id="wClassName">互動腳本製作 · A302</div>
+          </div>
+          <div class="w-sub" id="wClassMeta">08:20 開始 · 剩 10 分鐘</div>
+        </div>
+
+        <div class="w-card sub size-s" data-widget-key="calendar" onclick="openStandalone('calendar')">
+          <div class="w-top"><span>WIDGET · 日曆</span><span>⤢</span></div>
+          <div>
+            <div class="w-mid" id="wDateTitle">12月23日</div>
+            <div class="w-sub" id="wWeekLabel">星期三 · W15</div>
+            <div class="mini-cal" id="miniCalendar"></div>
+          </div>
+        </div>
+
+        <div class="w-card size-s" data-widget-key="photo" onclick="triggerPhotoUpload()">
+          <div class="photo-bg" id="widgetPhotoBg"></div>
+          <div class="w-top" style="position:relative;"><span>WIDGET · 照片卡</span><span>換圖</span></div>
+          <div style="position:relative;">
+            <div class="w-mid" id="wPhotoTitle">手繪靈感</div>
+            <div class="w-sub" id="wPhotoSub">點一下上傳圖片</div>
+          </div>
+        </div>
+
+        <div class="w-card sub size-s" data-widget-key="life" onclick="handleLifeClick()">
+          <div class="w-top"><span id="wLifeTag">天氣提醒</span><span>定位/切換</span></div>
+          <div>
+            <div class="w-mid" id="wLifeMain">降雨 80%</div>
+            <div class="w-sub" id="wLifeSub">記得帶傘出門</div>
+          </div>
+        </div>
+
+        <div class="w-card size-s" data-widget-key="tasks" data-tab="tasks">
+          <div class="w-top"><span>作業倒數</span><span id="wHwBadge">未完成</span></div>
+          <div>
+            <div class="w-mid" id="wHwTitle">腳本企劃書</div>
+            <div class="w-sub" id="wHwSub">剩 2 天截止</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="widget widget-soft hide-in-standalone">
+        <div class="widget-label"><span>本週學習打卡</span><span id="streakText">連續 6 天</span></div>
+        <div class="stamps" id="stampsContainer"></div>
+        <button class="mini-btn full" id="checkInBtn" type="button" onclick="checkInToday()">點我完成今日打卡</button>
+      </div>
+
+      <div class="widget widget-red clickable hide-in-standalone" data-tab="team">
+        <div class="widget-label"><span>期中專案小組同步</span><span id="homeGroupPercent">67%</span></div>
+        <div class="widget-sub" id="homeGroupMembers">小美（剛下課）· 阿強（上課中）</div>
+        <div class="progress-track"><div class="progress-fill" id="homeProgressFill" style="width: 67%;"></div></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-schedule">
+      <div class="section-head">
+        <h2>我的課表</h2>
+        <div class="head-btns">
+          <span class="badge">W15</span>
+          <button class="mini-btn red" type="button" onclick="openScheduleModal(null)">＋ 新增</button>
+        </div>
+      </div>
+      <div class="widget widget-green">
+        <div class="widget-label"><span>今日提示</span><span>＋ 新增 / ✎ 修改</span></div>
+        <div class="widget-sub">點右上「＋ 新增」可加課，點任一堂課或「✎」可改時間、課名與教室。</div>
+      </div>
+      <div id="scheduleList" style="display:flex; flex-direction:column; gap:9px;"></div>
+    </div>
+
+    <div class="tab-content" id="tab-team">
+      <div class="section-head">
+        <h2>期中專案小組</h2>
+        <div class="head-btns">
+          <span class="badge" id="memberCountBadge">2 人</span>
+          <button class="mini-btn red" type="button" onclick="openMemberModal(null)">＋ 成員</button>
+        </div>
+      </div>
+      <div class="widget widget-red">
+        <div class="widget-label"><span>互動腳本製作 · 期中專題</span><span id="teamPercent">67%</span></div>
+        <div class="widget-sub">共同空堂：週三 13:10～15:00 全員有空</div>
+        <div class="progress-track"><div class="progress-fill" id="teamProgressFill" style="width: 67%;"></div></div>
+      </div>
+      <div class="widget widget-soft">
+        <div class="widget-label"><span>組員即時狀態</span><span>✎ 改名/狀態</span></div>
+        <div id="membersList" style="display:flex; flex-direction:column; gap:7px; margin-top:4px;"></div>
+      </div>
+      <div class="section-head" style="padding:0 4px;">
+        <span style="font-size:13px; font-weight:800;">分工任務清單</span>
+        <button class="mini-btn" type="button" onclick="openTeamTaskModal()">＋ 任務</button>
+      </div>
+      <div id="teamTasksList" style="display:flex; flex-direction:column; gap:7px;"></div>
+    </div>
+
+    <div class="tab-content" id="tab-tasks">
+      <div class="section-head">
+        <h2>作業與截止</h2>
+        <button class="mini-btn red" type="button" onclick="openAddTaskModal()">＋ 新增</button>
+      </div>
+      <div class="filter-row">
+        <button class="filter-pill active" data-filter="all" onclick="setTaskFilter('all')">全部</button>
+        <button class="filter-pill" data-filter="urgent" onclick="setTaskFilter('urgent')">緊急</button>
+        <button class="filter-pill" data-filter="done" onclick="setTaskFilter('done')">已完成</button>
+      </div>
+      <div id="tasksList" style="display:flex; flex-direction:column; gap:9px;"></div>
+    </div>
+
+    <div class="tab-content" id="tab-profile">
+      <div class="section-head">
+        <h2>我的設定</h2>
+        <button class="mini-btn red" type="button" onclick="openProfileModal()">✎ 編輯資料</button>
+      </div>
+      <div class="widget widget-red clickable" onclick="openProfileModal()">
+        <div class="widget-label"><span id="profileDept">資傳二 · 設計組</span><span>✎ 改暱稱</span></div>
+        <div class="widget-main" id="profileName">Xunying</div>
+        <div class="widget-sub" id="profileBio">今天也要準時交作業、不遲到！</div>
+      </div>
+      <div class="grid-3">
+        <div class="stat-box"><div class="stat-num" id="statStreak">6</div><div class="stat-lbl">連續打卡(天)</div></div>
+        <div class="stat-box"><div class="stat-num" id="statDoneTasks">1</div><div class="stat-lbl">已完成作業</div></div>
+        <div class="stat-box"><div class="stat-num" id="statClassCount">3</div><div class="stat-lbl">本週課堂數</div></div>
+      </div>
+      <div class="widget widget-soft">
+        <div class="widget-label"><span>功能與生活設定</span></div>
+        <div class="setting-row"><span>向組員隱藏教室代碼</span><button class="mini-btn" id="privacyBtn" type="button" onclick="toggleSetting('hideRoom')">關閉</button></div>
+        <div class="setting-row"><span>下雨機率 &gt; 50% 提醒帶傘</span><button class="mini-btn" id="rainBtn" type="button" onclick="toggleSetting('rainAlert')">開啟</button></div>
+        <div class="setting-row"><span>今日便當名單（<span id="bentoCount">5</span> 項）</span><button class="mini-btn" type="button" onclick="openBentoModal()">＋/－ 管理</button></div>
+      </div>
+      <div class="widget widget-soft">
+        <div class="widget-label"><span>三模式外觀與輔助網格</span></div>
+        <div class="setting-row">
+          <span>目前模式：<span id="modeSummary">復古固定版</span></span>
+          <div class="row-actions">
+            <button class="mini-btn" type="button" onclick="setVisualMode('retro')">復古</button>
+            <button class="mini-btn" type="button" onclick="setVisualMode('bw')">黑白</button>
+            <button class="mini-btn" type="button" onclick="setVisualMode('color')">色彩</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>黑白網格格子大小</span>
+          <div class="row-actions">
+            <button class="mini-btn" data-grid="14px" onclick="setGridSize('14px')">細</button>
+            <button class="mini-btn" data-grid="20px" onclick="setGridSize('20px')">中</button>
+            <button class="mini-btn" data-grid="28px" onclick="setGridSize('28px')">粗</button>
+          </div>
+        </div>
+        <div class="setting-row"><span>色彩切換版配色：<span id="colorThemeSummary">霧藍書桌</span></span><button class="mini-btn red" type="button" onclick="openColorPalette()">調色盤</button></div>
+      </div>
+      <div class="grid-2">
+        <button class="mini-btn" type="button" onclick="exportBackup()">複製備份資料</button>
+        <button class="mini-btn" type="button" onclick="resetDemo()">重置示範資料</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="主要導覽">
+    <button class="nav-btn active" type="button" data-tab="home">桌面</button>
+    <button class="nav-btn" type="button" data-tab="schedule">課表</button>
+    <button class="nav-btn" type="button" data-tab="team">小組</button>
+    <button class="nav-btn" type="button" data-tab="tasks">作業</button>
+    <button class="nav-btn" type="button" data-tab="profile">我的</button>
+  </nav>
+
+  <input type="file" id="hiddenPhotoInput" accept="image/*" style="display:none;" onchange="uploadWidgetPhoto(event)" />
+
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <h3>編輯個人資料</h3>
+      <input type="text" id="inputProfileName" placeholder="暱稱" />
+      <input type="text" id="inputProfileDept" placeholder="系級／學號" />
+      <input type="text" id="inputProfileBio" placeholder="一句話狀態或目標" />
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveProfile()">儲存資料</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('profileModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="bentoModal">
+    <div class="modal">
+      <h3>管理今日便當抽籤名單</h3>
+      <div class="bento-tags" id="bentoTagsList"></div>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <input type="text" id="newBentoInput" placeholder="輸入想吃的餐點..." style="margin-bottom:0;" />
+        <button class="mini-btn red" type="button" onclick="addBentoItem()">＋</button>
+      </div>
+      <div class="modal-actions"><button class="mini-btn full" type="button" onclick="closeModal('bentoModal')">完成</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="scheduleModal">
+    <div class="modal">
+      <h3 id="scheduleModalTitle">修改課程</h3>
+      <input type="text" id="inputScheduleTime" placeholder="時段（如 15:10 - 17:00）" />
+      <input type="text" id="inputClassName" placeholder="課程名稱" />
+      <input type="text" id="inputRoom" placeholder="教室代碼（如 B204）" />
+      <select id="inputScheduleStatus">
+        <option value="now">進行中／下一堂</option>
+        <option value="normal">一般課程</option>
+        <option value="free">空堂自習</option>
+      </select>
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveSchedule()">儲存同步</button>
+        <button class="mini-btn full" id="deleteScheduleBtn" type="button" onclick="deleteSchedule()">刪除</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('scheduleModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="memberModal">
+    <div class="modal">
+      <h3 id="memberModalTitle">編輯組員</h3>
+      <input type="text" id="inputMemberName" placeholder="組員姓名" />
+      <input type="text" id="inputMemberStatus" placeholder="狀態" />
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveMember()">儲存</button>
+        <button class="mini-btn full" id="deleteMemberBtn" type="button" onclick="deleteMember()">移除</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('memberModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="teamTaskModal">
+    <div class="modal">
+      <h3>新增小組分工任務</h3>
+      <input type="text" id="newTeamTaskTitle" placeholder="任務名稱" />
+      <input type="text" id="newTeamTaskOwner" placeholder="負責人" />
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveTeamTask()">加入</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('teamTaskModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="addTaskModal">
+    <div class="modal">
+      <h3>新增作業</h3>
+      <input type="text" id="newTaskTitle" placeholder="作業名稱" />
+      <select id="newTaskUrgent">
+        <option value="normal">一般（剩 3 天以上）</option>
+        <option value="urgent">緊急（24 小時內截止）</option>
+      </select>
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveNewTask()">加入清單</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('addTaskModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+    const RETRO_THEME = { name: "復古固定版", bg: "#FFF8F0", card: "#F7F1E8", accent: "#A53F2B", ink: "#280004", sub: "#E8ECDA" };
+    const COLOR_PRESETS = {
+      brick:  { name: "復古磚紅", bg: "#FFF8F0", card: "#F7F1E8", accent: "#A53F2B", ink: "#280004", sub: "#E8ECDA" },
+      mono:   { name: "墨黑極簡", bg: "#F6F5F2", card: "#ECEAE3", accent: "#1D1D1B", ink: "#1D1D1B", sub: "#DFDDD6" },
+      slate:  { name: "霧藍書桌", bg: "#F3F6F9", card: "#E8EEF3", accent: "#355C7D", ink: "#1B2A38", sub: "#D5E2EC" },
+      matcha: { name: "抹茶暖紙", bg: "#F8F7F0", card: "#EEF0E5", accent: "#4F6D51", ink: "#1F2B20", sub: "#DCE6D7" }
+    };
+
+    const defaultState = {
+      mode: "retro", gridSize: "20px", widgetSize: "m", surface: "home", widgetPhoto: "",
+      slot: "morning", weather: "rain", liveTemp: undefined, liveRainProb: undefined,
+      bento: "照燒雞腿便當", bentoList: ["照燒雞腿便當", "學餐自助餐", "校門口乾麵", "便利商店飯糰", "鍋燒意麵配紅茶"],
+      profile: { name: "Xunying", dept: "資傳二 · 設計組", bio: "今天也要準時交作業、不遲到！" },
+      streak: 6, checkedIn: false, hideRoom: false, rainAlert: true, taskFilter: "all",
+      colorTheme: { ...COLOR_PRESETS.slate },
+      schedule: [
+        { time: "08:20 - 10:10", name: "互動腳本製作", room: "A302", status: "now" },
+        { time: "10:20 - 12:10", name: "空堂自習時間", room: "圖書館", status: "free" },
+        { time: "13:10 - 15:00", name: "介面設計實務", room: "B101", status: "normal" }
+      ],
+      members: [
+        { id: 1, name: "小美", status: "剛下課" },
+        { id: 2, name: "阿強", status: "上課中 (15:00)" }
+      ],
+      teamTasks: [
+        { id: 1, title: "整理參考圖與四色色票", owner: "小美", done: true },
+        { id: 2, title: "繪製雙手機線框稿", owner: "阿強", done: true },
+        { id: 3, title: "完成互動腳本 Demo 網頁", owner: "Xunying", done: false }
+      ],
+      tasks: [
+        { id: 1, title: "腳本企劃書 PDF", due: "剩 2 天截止", urgent: true, done: false },
+        { id: 2, title: "介面設計草圖掃描", due: "剩 5 天截止", urgent: false, done: false },
+        { id: 3, title: "課堂小組分組登記", due: "已完成", urgent: false, done: true }
+      ]
+    };
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem("peekShowcaseThreeModeState");
+        if (!raw) return JSON.parse(JSON.stringify(defaultState));
+        return { ...JSON.parse(JSON.stringify(defaultState)), ...JSON.parse(raw) };
+      } catch {
+        return JSON.parse(JSON.stringify(defaultState));
+      }
+    }
+
+    let state = loadInitialState();
+    let editingScheduleIdx = null;
+    let editingMemberIdx = null;
+
+    function saveState() { try { localStorage.setItem("peekShowcaseThreeModeState", JSON.stringify(state)); } catch {} }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+    }
+    function closeModal(id) { document.getElementById(id)?.classList.remove("open"); }
+    function toggleDrawer(id) {
+      const target = document.getElementById(id);
+      const isOpen = target.classList.contains("open");
+      document.querySelectorAll(".drawer").forEach(d => d.classList.remove("open"));
+      if (!isOpen) target.classList.add("open");
+    }
+    function toggleModeMenu(e) { e.stopPropagation(); document.getElementById("modeMenu").classList.toggle("open"); }
+    function selectVisualMode(mode) { document.getElementById("modeMenu").classList.remove("open"); setVisualMode(mode); }
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("modeMenu");
+      if (menu && !e.target.closest(".mode-dropdown")) menu.classList.remove("open");
+      const tabTrigger = e.target.closest("[data-tab]");
+      if (tabTrigger && tabTrigger.dataset.tab) {
+        e.preventDefault();
+        switchTab(tabTrigger.dataset.tab);
+      }
+    });
+
+    function applyThemeVars(t) {
+      const r = document.documentElement.style;
+      r.setProperty("--bg-cream", t.bg); r.setProperty("--bg-soft", t.card || t.bg);
+      r.setProperty("--primary-red", t.accent); r.setProperty("--ink-dark", t.ink); r.setProperty("--pale-green", t.sub);
+    }
+    function clearThemeVars() {
+      const r = document.documentElement.style;
+      ["--bg-cream", "--bg-soft", "--primary-red", "--ink-dark", "--pale-green"].forEach(v => r.removeProperty(v));
+    }
+    function setVisualMode(mode) { state.mode = mode; render(); showToast("已切換至" + ({ retro: "復古固定版", bw: "黑白切換版", color: "色彩切換版" }[mode])); }
+    function openColorPalette() { if (state.mode !== "color") state.mode = "color"; document.querySelectorAll(".drawer").forEach(d => d.classList.remove("open")); document.getElementById("paletteDrawer").classList.add("open"); render(); }
+    function applyColorPreset(key) { state.colorTheme = { ...COLOR_PRESETS[key] }; state.mode = "color"; render(); showToast("色彩切換版已套用：" + COLOR_PRESETS[key].name); }
+    function syncCustomColorTheme() { state.colorTheme = { name: "自訂配色", bg: cBg.value, card: cBg.value, accent: cAccent.value, ink: cInk.value, sub: cSub.value }; state.mode = "color"; render(); }
+    function setGridSize(size) { state.gridSize = size; state.mode = "bw"; render(); showToast("黑白網格密度已更新"); }
+    function setWidgetSize(sz) { state.widgetSize = sz; render(); }
+    function setSurface(sf) { state.surface = sf; render(); }
+
+    function switchTab(tabId) {
+      const target = document.getElementById("tab-" + tabId);
+      if (!target) return;
+      document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+      target.classList.add("active");
+      document.querySelectorAll(".bottom-nav .nav-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabId));
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    async function updateLiveWeather() {
+      if (!navigator.geolocation) return showToast("此瀏覽器不支援定位功能");
+      showToast("正在定位並取得即時天氣...");
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,precipitation_probability,weather_code&timezone=auto`;
+          const data = await (await fetch(url)).json();
+          const temp = Math.round(data.current.temperature_2m);
+          const rainProb = data.current.precipitation_probability ?? 0;
+          state.weather = (rainProb >= 50 || (data.current.weather_code >= 51 && data.current.weather_code <= 99)) ? "rain" : "sunny";
+          state.liveTemp = temp; state.liveRainProb = rainProb; render(); showToast(`即時天氣：${temp}°C / 降雨 ${rainProb}%`);
+        } catch { showToast("天氣讀取失敗，請稍後再試"); }
+      }, () => showToast("未取得定位權限，保留手動切換模式"), { enableHighAccuracy: false, timeout: 8000 });
+    }
+
+    function getPrimaryClass() { return state.schedule.find(c => c.status === "now") || state.schedule[0] || { name: "未設定課程", room: "-", time: "" }; }
+    function getGroupProgress() { return state.teamTasks.length ? Math.round((state.teamTasks.filter(t => t.done).length / state.teamTasks.length) * 100) : 0; }
+    function renderMiniCalendar() {
+      const cal = document.getElementById("miniCalendar");
+      const today = new Date().getDate();
+      cal.innerHTML = ["日","一","二","三","四","五","六"].map(d => `<div>${d}</div>`).join("") +
+        Array.from({ length: 13 }, (_, i) => i + 19).map(d => `<div class="${d === today ? "today" : ""}">${d}</div>`).join("");
+    }
+    function triggerPhotoUpload() { document.getElementById("hiddenPhotoInput").click(); }
+    function uploadWidgetPhoto(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { state.widgetPhoto = reader.result; render(); showToast("已更新照片小工具"); };
+      reader.readAsDataURL(file);
+    }
+    function openStandalone(key) { const url = new URL(location.href); url.searchParams.set("widget", key); history.replaceState(null, "", url.toString()); applyStandaloneFromURL(); }
+    function exitStandalone() { const url = new URL(location.href); url.searchParams.delete("widget"); history.replaceState(null, "", url.toString()); document.body.classList.remove("standalone-widget"); document.querySelectorAll(".w-card").forEach(c => c.style.display = ""); }
+    function applyStandaloneFromURL() {
+      const key = new URLSearchParams(location.search).get("widget"); if (!key) return;
+      switchTab("home"); document.body.classList.add("standalone-widget");
+      const names = { class: "課表時鐘小工具", calendar: "日曆小工具", photo: "照片卡小工具", life: "天氣／便當小工具", tasks: "作業倒數小工具" };
+      document.getElementById("standaloneLabel").textContent = names[key] || "獨立小工具";
+      document.querySelectorAll(".w-card").forEach(card => { card.style.display = card.dataset.widgetKey === key ? "flex" : "none"; });
+    }
+    function exportWidgetPNG() {
+      const primary = getPrimaryClass();
+      const canvas = document.createElement("canvas"); canvas.width = 760; canvas.height = 380;
+      const ctx = canvas.getContext("2d");
+      const styles = getComputedStyle(document.documentElement);
+      ctx.fillStyle = styles.getPropertyValue("--primary-red").trim() || "#A53F2B"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = styles.getPropertyValue("--bg-cream").trim() || "#FFF8F0";
+      ctx.font = "900 96px sans-serif"; ctx.fillText(document.getElementById("wClockTime").textContent, 42, 138);
+      ctx.font = "800 44px sans-serif"; ctx.fillText(`${primary.name} · ${primary.room}`, 42, 224);
+      ctx.font = "700 30px sans-serif"; ctx.fillText(`${state.profile.name} · Peek Widget`, 42, 310);
+      const a = document.createElement("a"); a.download = "peek-widget.png"; a.href = canvas.toDataURL("image/png"); a.click();
+      showToast("已下載小工具 PNG");
+    }
+
+    function render() {
+      document.documentElement.style.setProperty("--grid-size", state.gridSize);
+      document.body.classList.toggle("mode-bw", state.mode === "bw");
+      if (state.mode === "bw") { clearThemeVars(); modeSummary.textContent = "黑白切換版"; }
+      else if (state.mode === "color") { applyThemeVars(state.colorTheme); modeSummary.textContent = "色彩切換版"; }
+      else { applyThemeVars(RETRO_THEME); modeSummary.textContent = "復古固定版"; }
+
+      const ct = state.colorTheme;
+      cBg.value = ct.bg; cAccent.value = ct.accent; cInk.value = ct.ink; cSub.value = ct.sub;
+      colorThemeSummary.textContent = ct.name || "自訂配色";
+      modeTriggerLabel.textContent = { retro: "復古", bw: "黑白", color: "色彩" }[state.mode];
+      document.querySelectorAll("[data-mode-opt]").forEach(btn => btn.classList.toggle("active", btn.dataset.modeOpt === state.mode));
+      document.querySelectorAll("[data-grid]").forEach(btn => btn.classList.toggle("red", btn.dataset.grid === state.gridSize && state.mode === "bw"));
+      document.querySelectorAll("[data-size]").forEach(btn => btn.classList.toggle("active", btn.dataset.size === state.widgetSize));
+      document.querySelectorAll("[data-surface]").forEach(btn => btn.classList.toggle("active", btn.dataset.surface === state.surface));
+      lockPreviewBar.style.display = state.surface === "lock" ? "block" : "none";
+
+      const primaryClass = getPrimaryClass();
+      const slotMap = {
+        morning: { time: "08:10", badge: "早八出門", detail: `${primaryClass.time || "08:20"} · 剩 10 分鐘` },
+        noon: { time: "11:50", badge: "中午便當", detail: `${primaryClass.time || "13:10"} · 準備吃飯` },
+        afternoon: { time: "15:30", badge: "下午自習", detail: `今日重點 · 教室 ${primaryClass.room}` },
+        night: { time: "21:00", badge: "睡前倒數", detail: `明日預告 · 教室 ${primaryClass.room}` }
+      };
+      const info = slotMap[state.slot];
+      statusTime.textContent = info.time; slotBadgeTop.textContent = info.badge;
+      document.querySelectorAll(".sim-btn[data-slot]").forEach(btn => btn.classList.toggle("active", btn.dataset.slot === state.slot));
+
+      const classCard = document.querySelector('[data-widget-key="class"]');
+      classCard.className = `w-card accent size-${state.widgetSize === "s" ? "m" : state.widgetSize}`;
+      wClockTime.textContent = info.time; wClassName.textContent = `${primaryClass.name} · ${primaryClass.room}`; wClassMeta.textContent = info.detail;
+
+      const now = new Date();
+      wDateTitle.textContent = `${now.getMonth() + 1}月${now.getDate()}日`;
+      wWeekLabel.textContent = `星期${["日","一","二","三","四","五","六"][now.getDay()]} · W15`;
+      renderMiniCalendar();
+
+      const photoBg = document.getElementById("widgetPhotoBg");
+      if (state.widgetPhoto) { photoBg.style.backgroundImage = `url(${state.widgetPhoto})`; photoBg.classList.add("solid"); wPhotoTitle.textContent = ""; wPhotoSub.textContent = ""; }
+      else { photoBg.style.backgroundImage = ""; photoBg.classList.remove("solid"); wPhotoTitle.textContent = "手繪靈感"; wPhotoSub.textContent = "點一下上傳圖片"; }
+
+      const showRainWarning = state.weather === "rain" && state.rainAlert;
+      wLifeTag.textContent = state.slot === "noon" ? "今日便當" : (state.liveTemp !== undefined ? "即時天氣" : "天氣提醒");
+      wLifeMain.textContent = state.slot === "noon" ? state.bento : (state.liveTemp !== undefined ? `${state.weather === "rain" ? "降雨" : "晴天"} ${state.liveTemp}°C` : (state.weather === "rain" ? "降雨 80%" : "晴天 24°C"));
+      wLifeSub.textContent = state.slot === "noon" ? "點一下隨機換餐點" : (state.liveRainProb !== undefined ? `降雨機率 ${state.liveRainProb}%${showRainWarning ? " · 記得帶傘" : ""}` : (showRainWarning ? "記得帶傘出門" : "適合散步去上課"));
+
+      const urgentPending = state.tasks.find(t => !t.done && t.urgent) || state.tasks.find(t => !t.done);
+      wHwBadge.textContent = urgentPending ? (urgentPending.urgent ? "緊急" : "未完成") : "清空 ✓";
+      wHwTitle.textContent = urgentPending ? urgentPending.title : "無待交作業";
+      wHwSub.textContent = urgentPending ? urgentPending.due : "好好休息吧";
+
+      lockMainText.textContent = `${info.time} · ${primaryClass.name} ${primaryClass.room}`;
+      lockSubText.textContent = `${wLifeMain.textContent} · 待交 ${state.tasks.filter(t => !t.done).length} 項`;
+
+      streakText.textContent = `連續 ${state.streak} 天`;
+      checkInBtn.textContent = state.checkedIn ? "今日已完成打卡 ✓" : "點我完成今日打卡";
+      stampsContainer.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="stamp ${i + 1 <= Math.min(state.streak, 7) ? "done" : ""}">${i + 1 <= Math.min(state.streak, 7) ? "✓" : i + 1}</div>`).join("");
+
+      const pct = getGroupProgress();
+      homeGroupPercent.textContent = teamPercent.textContent = pct + "%";
+      homeProgressFill.style.width = teamProgressFill.style.width = pct + "%";
+      memberCountBadge.textContent = state.members.length + " 人";
+      homeGroupMembers.textContent = state.members.map(m => `${m.name}（${m.status}）`).join(" · ") || "尚未新增組員";
+
+      scheduleList.innerHTML = state.schedule.map((c, idx) => `<div class="timetable-row ${c.status === "now" ? "now" : c.status === "free" ? "free" : ""}" onclick="openScheduleModal(${idx})"><div><div style="font-size:11.5px; opacity:0.85;">${c.time}</div><div style="font-size:15px; font-weight:800;">${c.name}</div></div><div class="row-actions"><span class="badge" style="color:var(--ink-dark);">${state.hideRoom && c.status !== "free" ? "已隱藏" : c.room}</span><button class="sym-btn" type="button">✎</button></div></div>`).join("");
+      membersList.innerHTML = state.members.map((m, idx) => `<div class="member-row"><span style="font-size:12.5px; font-weight:700;">${m.name} · ${m.status}</span><div class="row-actions"><button class="mini-btn" type="button" onclick="showToast('已替 ${m.name} 加油！')">加油</button><button class="sym-btn" type="button" onclick="openMemberModal(${idx})">✎</button></div></div>`).join("");
+      teamTasksList.innerHTML = state.teamTasks.map(task => `<div class="task-item ${task.done ? "done" : ""}"><div><div style="font-size:13px; font-weight:800;">${task.title}</div><div style="font-size:11px;">負責：${task.owner}</div></div><button class="mini-btn" type="button" onclick="toggleTeamTask(${task.id})">${task.done ? "已完成" : "完成"}</button></div>`).join("");
+
+      const filtered = state.tasks.filter(t => state.taskFilter === "urgent" ? (!t.done && t.urgent) : state.taskFilter === "done" ? t.done : true);
+      tasksList.innerHTML = filtered.length ? filtered.map(t => `<div class="task-item ${t.done ? "done" : ""}" style="border-left:7px solid ${t.done ? "var(--pale-green)" : (t.urgent ? "var(--primary-red)" : "var(--ink-dark)")};"><div><div style="font-size:13.5px; font-weight:800;">${t.title}</div><div style="font-size:11.5px;">${t.done ? "已完成" : t.due}</div></div><button class="mini-btn" type="button" onclick="toggleTaskDone(${t.id})">${t.done ? "還原" : "勾選"}</button></div>`).join("") : `<div class="widget widget-soft" style="text-align:center; font-size:12.5px;">目前沒有符合條件的作業</div>`;
+      document.querySelectorAll(".filter-pill").forEach(p => p.classList.toggle("active", p.dataset.filter === state.taskFilter));
+
+      profileName.textContent = state.profile.name; profileDept.textContent = state.profile.dept; profileBio.textContent = state.profile.bio;
+      statStreak.textContent = state.streak; statDoneTasks.textContent = state.tasks.filter(t => t.done).length; statClassCount.textContent = state.schedule.filter(c => c.status !== "free").length;
+      bentoCount.textContent = state.bentoList.length; privacyBtn.textContent = state.hideRoom ? "開啟" : "關閉"; rainBtn.textContent = state.rainAlert ? "開啟" : "關閉";
+      saveState();
+    }
+
+    function openProfileModal() { inputProfileName.value = state.profile.name; inputProfileDept.value = state.profile.dept; inputProfileBio.value = state.profile.bio; profileModal.classList.add("open"); }
+    function saveProfile() { const old = state.profile.name; state.profile = { name: inputProfileName.value.trim() || "Peek 使用者", dept: inputProfileDept.value.trim() || "Student", bio: inputProfileBio.value.trim() || "保持專注" }; state.teamTasks.forEach(t => { if (t.owner === old) t.owner = state.profile.name; }); closeModal("profileModal"); render(); showToast("個人資料已更新"); }
+    function openBentoModal() { renderBentoTags(); newBentoInput.value = ""; bentoModal.classList.add("open"); }
+    function renderBentoTags() { bentoTagsList.innerHTML = state.bentoList.map((item, i) => `<span class="bento-tag">${item}<button type="button" onclick="removeBentoItem(${i})">✕</button></span>`).join(""); }
+    function addBentoItem() { const v = newBentoInput.value.trim(); if (!v) return; state.bentoList.push(v); newBentoInput.value = ""; renderBentoTags(); render(); }
+    function removeBentoItem(i) { if (state.bentoList.length <= 1) return showToast("至少保留一項"); state.bentoList.splice(i, 1); if (!state.bentoList.includes(state.bento)) state.bento = state.bentoList[0]; renderBentoTags(); render(); }
+    function openScheduleModal(idx) { editingScheduleIdx = idx; const isNew = idx === null; const t = isNew ? { time: "15:10 - 17:00", name: "", room: "", status: "normal" } : state.schedule[idx]; scheduleModalTitle.textContent = isNew ? "新增課程" : "修改課程"; inputScheduleTime.value = t.time; inputClassName.value = t.name; inputRoom.value = t.room; inputScheduleStatus.value = t.status; deleteScheduleBtn.style.display = isNew ? "none" : "block"; scheduleModal.classList.add("open"); }
+    function saveSchedule() { const name = inputClassName.value.trim(); if (!name) return showToast("請輸入課程名稱"); const status = inputScheduleStatus.value; if (status === "now") state.schedule.forEach(c => { if (c.status === "now") c.status = "normal"; }); const item = { time: inputScheduleTime.value.trim() || "未定時段", name, room: inputRoom.value.trim() || "未定教室", status }; if (editingScheduleIdx === null) state.schedule.push(item); else state.schedule[editingScheduleIdx] = item; closeModal("scheduleModal"); render(); showToast("課表已同步"); }
+    function deleteSchedule() { if (state.schedule.length <= 1) return showToast("至少保留一堂課"); state.schedule.splice(editingScheduleIdx, 1); closeModal("scheduleModal"); render(); }
+    function openMemberModal(idx) { editingMemberIdx = idx; const isNew = idx === null; const m = isNew ? { name: "", status: "上課中" } : state.members[idx]; memberModalTitle.textContent = isNew ? "新增組員" : "修改組員資料"; inputMemberName.value = m.name; inputMemberStatus.value = m.status; deleteMemberBtn.style.display = isNew ? "none" : "block"; memberModal.classList.add("open"); }
+    function saveMember() { const name = inputMemberName.value.trim(); if (!name) return showToast("請輸入姓名"); const status = inputMemberStatus.value.trim() || "在線"; if (editingMemberIdx === null) state.members.push({ id: Date.now(), name, status }); else { state.members[editingMemberIdx].name = name; state.members[editingMemberIdx].status = status; } closeModal("memberModal"); render(); showToast("組員已更新"); }
+    function deleteMember() { state.members.splice(editingMemberIdx, 1); closeModal("memberModal"); render(); }
+    function openTeamTaskModal() { newTeamTaskTitle.value = ""; newTeamTaskOwner.value = state.profile.name; teamTaskModal.classList.add("open"); }
+    function saveTeamTask() { const title = newTeamTaskTitle.value.trim(); if (!title) return; state.teamTasks.push({ id: Date.now(), title, owner: newTeamTaskOwner.value.trim() || state.profile.name, done: false }); closeModal("teamTaskModal"); render(); }
+    function openAddTaskModal() { newTaskTitle.value = ""; addTaskModal.classList.add("open"); }
+    function saveNewTask() { const title = newTaskTitle.value.trim(); if (!title) return; const urgent = newTaskUrgent.value === "urgent"; state.tasks.unshift({ id: Date.now(), title, due: urgent ? "24 小時內截止" : "剩 4 天截止", urgent, done: false }); closeModal("addTaskModal"); render(); }
+    function toggleTeamTask(id) { const t = state.teamTasks.find(x => x.id === id); if (t) { t.done = !t.done; render(); } }
+    function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; render(); } }
+    function setTaskFilter(f) { state.taskFilter = f; render(); }
+    function checkInToday() { if (state.checkedIn) return showToast("今天已經打卡過囉！"); state.checkedIn = true; state.streak++; render(); showToast("打卡成功！"); }
+    function toggleWeather() { state.liveTemp = undefined; state.liveRainProb = undefined; state.weather = state.weather === "rain" ? "sunny" : "rain"; render(); }
+    function handleLifeClick() { if (state.slot === "noon") { let c = 0; const timer = setInterval(() => { state.bento = state.bentoList[Math.floor(Math.random() * state.bentoList.length)]; render(); if (++c >= 8) { clearInterval(timer); showToast("抽中：" + state.bento); } }, 80); } else { updateLiveWeather(); } }
+    function exportBackup() { navigator.clipboard?.writeText(JSON.stringify(state)).then(() => showToast("已複製備份 JSON")).catch(() => showToast("無法複製")); }
+    function toggleSetting(k) { state[k] = !state[k]; render(); }
+    function setTimeSlot(s) { state.slot = s; render(); }
+    function resetDemo() { state = JSON.parse(JSON.stringify(defaultState)); try { localStorage.removeItem("peekShowcaseThreeModeState"); } catch {} exitStandalone(); switchTab("home"); render(); showToast("已重置 Demo"); }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      render();
+      applyStandaloneFromURL();
+    });
+  </script>
+</body>
+</html>
