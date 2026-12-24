@@ -57,6 +57,17 @@
 
     body.mode-bw .widget-urgent { background: #111111; color: #FFFFFF; }
 
+    body.has-theme-bg {
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+
+    body.has-theme-bg .app-shell {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
     .app-shell {
       width: 100%;
       max-width: 480px;
@@ -114,6 +125,8 @@
     .section-head h2 { font-size: 20px; color: var(--primary-red); }
     .head-btns { display: flex; gap: 6px; align-items: center; }
     .badge { background: var(--pale-green); border: 2px solid var(--ink-dark); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .badge.editable { cursor: pointer; }
+    .badge.editable:hover { background: var(--primary-red); color: var(--bg-cream); }
 
     .studio-strip { border: 2.5px solid var(--ink-dark); border-radius: 18px; padding: 9px 10px; background: var(--bg-soft); display: flex; flex-direction: column; gap: 7px; }
     .studio-row { display: flex; justify-content: space-between; align-items: center; gap: 5px; flex-wrap: wrap; }
@@ -158,7 +171,7 @@
     .stat-num { font-size: 18px; font-weight: 900; color: var(--primary-red); }
     .stat-lbl { font-size: 10.5px; font-weight: 700; margin-top: 2px; }
 
-    .mini-btn { padding: 4px 9px; border-radius: 999px; border: 2px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-weight: 700; font-size: 11.5px; cursor: pointer; }
+    .mini-btn { padding: 4px 9px; border-radius: 999px; border: 2px solid var(--ink-dark); background: var(--bg-cream); color: var(--ink-dark); font-weight: 700; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .mini-btn:hover { background: var(--pale-green); }
     .mini-btn.red { background: var(--primary-red); color: var(--bg-cream); }
     .mini-btn.full { width: 100%; margin-top: 7px; }
@@ -232,8 +245,8 @@
     </div>
 
     <div class="status-bar">
-      <span id="statusTime">08:10</span>
-      <span id="slotBadgeTop">早八出門</span>
+      <span id="statusTime" style="cursor:pointer;" onclick="openTopStatusModal()" title="點一下編輯時間">08:10</span>
+      <span id="slotBadgeTop" style="cursor:pointer;" onclick="openTopStatusModal()" title="點一下編輯狀態文字">早八出門</span>
     </div>
 
     <div class="top-bar">
@@ -276,6 +289,18 @@
         <label>文字框<input type="color" id="cInk" oninput="syncCustomColorTheme()"></label>
         <label>輔助<input type="color" id="cSub" oninput="syncCustomColorTheme()"></label>
       </div>
+      <div class="drawer-title" style="margin-top:4px;">從照片匯入主題</div>
+      <div class="sim-grid">
+        <label class="sim-btn" style="cursor:pointer; text-align:center;">
+          取照片配色
+          <input type="file" accept="image/*" style="display:none;" onchange="importThemeFromPhoto(event, 'palette')" />
+        </label>
+        <label class="sim-btn" style="cursor:pointer; text-align:center;">
+          照片當背景
+          <input type="file" accept="image/*" style="display:none;" onchange="importThemeFromPhoto(event, 'bg')" />
+        </label>
+      </div>
+      <button class="mini-btn" id="clearThemeBgBtn" type="button" style="display:none;" onclick="clearThemeBackground()">移除照片背景</button>
     </div>
 
     <div class="drawer" id="simDrawer">
@@ -317,7 +342,7 @@
       </div>
 
       <div class="widget widget-red" id="lockPreviewBar" style="display:none;">
-        <div class="widget-label"><span>鎖屏即時小工具</span><span id="lockDateBadge">12/23 週三</span></div>
+        <div class="widget-label"><span>鎖屏即時小工具</span><span id="lockDateBadge">12/24 週四</span></div>
         <div class="widget-main" id="lockMainText">08:10 · 互動腳本製作 A302</div>
         <div class="widget-sub" id="lockSubText">降雨 80% 帶傘 · 待交 2 項</div>
       </div>
@@ -335,8 +360,8 @@
         <div class="w-card sub size-s" data-widget-key="calendar" onclick="openStandalone('calendar')">
           <div class="w-top"><span>WIDGET · 日曆</span><span>⤢</span></div>
           <div>
-            <div class="w-mid" id="wDateTitle">12月23日</div>
-            <div class="w-sub" id="wWeekLabel">星期三 · W15</div>
+            <div class="w-mid" id="wDateTitle">12月24日</div>
+            <div class="w-sub" id="wWeekLabel">星期四 · W15</div>
             <div class="mini-cal" id="miniCalendar"></div>
           </div>
         </div>
@@ -368,15 +393,15 @@
       </div>
 
       <div class="widget widget-soft hide-in-standalone">
-        <div class="widget-label"><span>本週學習打卡</span><span id="streakText">連續 6 天</span></div>
+        <div class="widget-label"><span>本週學習打卡</span><span id="streakText">連續 0 天</span></div>
         <div class="stamps" id="stampsContainer"></div>
         <button class="mini-btn full" id="checkInBtn" type="button" onclick="checkInToday()">點我完成今日打卡</button>
       </div>
 
       <div class="widget widget-red clickable hide-in-standalone" data-tab="team">
-        <div class="widget-label"><span>期中專案小組同步</span><span id="homeGroupPercent">67%</span></div>
-        <div class="widget-sub" id="homeGroupMembers">小美（剛下課）· 阿強（上課中）</div>
-        <div class="progress-track"><div class="progress-fill" id="homeProgressFill" style="width: 67%;"></div></div>
+        <div class="widget-label"><span>期中專案小組同步</span><span id="homeGroupPercent">0%</span></div>
+        <div class="widget-sub" id="homeGroupMembers">尚未新增組員，點此加入</div>
+        <div class="progress-track"><div class="progress-fill" id="homeProgressFill" style="width: 0%;"></div></div>
       </div>
     </div>
 
@@ -384,13 +409,13 @@
       <div class="section-head">
         <h2>我的課表</h2>
         <div class="head-btns">
-          <span class="badge">W15</span>
+          <span class="badge editable" id="weekBadge" onclick="openWeekModal()" title="點一下編輯週次">W15</span>
           <button class="mini-btn red" type="button" onclick="openScheduleModal(null)">＋ 新增</button>
         </div>
       </div>
       <div class="widget widget-green">
-        <div class="widget-label"><span>今日提示</span><span>＋ 新增 / ✎ 修改</span></div>
-        <div class="widget-sub">點右上「＋ 新增」可加課，點任一堂課或「✎」可改時間、課名與教室。</div>
+        <div class="widget-label"><span>今日提示</span><span>點 W15 可改週次 / ✎ 修改</span></div>
+        <div class="widget-sub">點右上「W15」可編輯週次，點「＋ 新增」可加課，點任一堂課可改時間、課名與教室。</div>
       </div>
       <div id="scheduleList" style="display:flex; flex-direction:column; gap:9px;"></div>
     </div>
@@ -399,14 +424,14 @@
       <div class="section-head">
         <h2>期中專案小組</h2>
         <div class="head-btns">
-          <span class="badge" id="memberCountBadge">2 人</span>
+          <span class="badge" id="memberCountBadge">0 人</span>
           <button class="mini-btn red" type="button" onclick="openMemberModal(null)">＋ 成員</button>
         </div>
       </div>
       <div class="widget widget-red">
-        <div class="widget-label"><span>互動腳本製作 · 期中專題</span><span id="teamPercent">67%</span></div>
-        <div class="widget-sub">共同空堂：週三 13:10～15:00 全員有空</div>
-        <div class="progress-track"><div class="progress-fill" id="teamProgressFill" style="width: 67%;"></div></div>
+        <div class="widget-label"><span>互動腳本製作 · 期中專題</span><span id="teamPercent">0%</span></div>
+        <div class="widget-sub" id="teamCommonFree">尚未新增組員，點右上「＋ 成員」開始建立</div>
+        <div class="progress-track"><div class="progress-fill" id="teamProgressFill" style="width: 0%;"></div></div>
       </div>
       <div class="widget widget-soft">
         <div class="widget-label"><span>組員即時狀態</span><span>✎ 改名/狀態</span></div>
@@ -438,12 +463,12 @@
         <button class="mini-btn red" type="button" onclick="openProfileModal()">✎ 編輯資料</button>
       </div>
       <div class="widget widget-red clickable" onclick="openProfileModal()">
-        <div class="widget-label"><span id="profileDept">資傳二 · 設計組</span><span>✎ 改暱稱</span></div>
-        <div class="widget-main" id="profileName">Xunying</div>
-        <div class="widget-sub" id="profileBio">今天也要準時交作業、不遲到！</div>
+        <div class="widget-label"><span id="profileDept">點擊編輯系級／學號</span><span>✎ 改暱稱</span></div>
+        <div class="widget-main" id="profileName">尚未設定暱稱</div>
+        <div class="widget-sub" id="profileBio">點此設定你的個人簡介或今日目標</div>
       </div>
       <div class="grid-3">
-        <div class="stat-box"><div class="stat-num" id="statStreak">6</div><div class="stat-lbl">連續打卡(天)</div></div>
+        <div class="stat-box"><div class="stat-num" id="statStreak">0</div><div class="stat-lbl">連續打卡(天)</div></div>
         <div class="stat-box"><div class="stat-num" id="statDoneTasks">1</div><div class="stat-lbl">已完成作業</div></div>
         <div class="stat-box"><div class="stat-num" id="statClassCount">3</div><div class="stat-lbl">本週課堂數</div></div>
       </div>
@@ -451,7 +476,7 @@
         <div class="widget-label"><span>功能與生活設定</span></div>
         <div class="setting-row"><span>向組員隱藏教室代碼</span><button class="mini-btn" id="privacyBtn" type="button" onclick="toggleSetting('hideRoom')">關閉</button></div>
         <div class="setting-row"><span>下雨機率 &gt; 50% 提醒帶傘</span><button class="mini-btn" id="rainBtn" type="button" onclick="toggleSetting('rainAlert')">開啟</button></div>
-        <div class="setting-row"><span>今日便當名單（<span id="bentoCount">5</span> 項）</span><button class="mini-btn" type="button" onclick="openBentoModal()">＋/－ 管理</button></div>
+        <div class="setting-row"><span>今日吃什麼名單（<span id="bentoCount">14</span> 項）</span><button class="mini-btn" type="button" onclick="openBentoModal()">＋/－ 管理</button></div>
       </div>
       <div class="widget widget-soft">
         <div class="widget-label"><span>三模式外觀與輔助網格</span></div>
@@ -490,6 +515,30 @@
 
   <input type="file" id="hiddenPhotoInput" accept="image/*" style="display:none;" onchange="uploadWidgetPhoto(event)" />
 
+  <div class="modal-backdrop" id="weekModal">
+    <div class="modal">
+      <h3>編輯課表週次</h3>
+      <input type="text" id="inputWeekLabel" placeholder="例如 W15、期中考週、第 15 週" />
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveWeekLabel()">儲存</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('weekModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="topStatusModal">
+    <div class="modal">
+      <h3>編輯頂部時間與狀態</h3>
+      <input type="text" id="inputTopTime" placeholder="時間（如 08:10、23:16，留空恢復預設）" />
+      <input type="text" id="inputTopBadge" placeholder="狀態文字（如 早八出門、專題趕工）" />
+      <div class="modal-actions">
+        <button class="mini-btn red full" type="button" onclick="saveTopStatus()">儲存</button>
+        <button class="mini-btn full" type="button" onclick="resetTopStatus()">恢復預設</button>
+        <button class="mini-btn full" type="button" onclick="closeModal('topStatusModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="profileModal">
     <div class="modal">
       <h3>編輯個人資料</h3>
@@ -505,7 +554,7 @@
 
   <div class="modal-backdrop" id="bentoModal">
     <div class="modal">
-      <h3>管理今日便當抽籤名單</h3>
+      <h3>管理今日吃什麼抽籤名單</h3>
       <div class="bento-tags" id="bentoTagsList"></div>
       <div style="display:flex; gap:6px; margin-bottom:10px;">
         <input type="text" id="newBentoInput" placeholder="輸入想吃的餐點..." style="margin-bottom:0;" />
@@ -561,14 +610,16 @@
 
   <div class="modal-backdrop" id="addTaskModal">
     <div class="modal">
-      <h3>新增作業</h3>
+      <h3 id="taskModalTitle">新增作業</h3>
       <input type="text" id="newTaskTitle" placeholder="作業名稱" />
+      <input type="text" id="newTaskDue" placeholder="截止說明（如：剩 2 天截止、12/28 23:59）" />
       <select id="newTaskUrgent">
         <option value="normal">一般（剩 3 天以上）</option>
         <option value="urgent">緊急（24 小時內截止）</option>
       </select>
       <div class="modal-actions">
-        <button class="mini-btn red full" type="button" onclick="saveNewTask()">加入清單</button>
+        <button class="mini-btn red full" id="saveTaskBtn" type="button" onclick="saveNewTask()">加入清單</button>
+        <button class="mini-btn full" id="deleteTaskBtn" type="button" style="display:none;" onclick="deleteTask()">刪除</button>
         <button class="mini-btn full" type="button" onclick="closeModal('addTaskModal')">取消</button>
       </div>
     </div>
@@ -585,27 +636,31 @@
       matcha: { name: "抹茶暖紙", bg: "#F8F7F0", card: "#EEF0E5", accent: "#4F6D51", ink: "#1F2B20", sub: "#DCE6D7" }
     };
 
+    const STORAGE_KEY = "peekShowcaseThreeModeState_v4";
+
     const defaultState = {
       mode: "retro", gridSize: "20px", widgetSize: "m", surface: "home", widgetPhoto: "",
+      weekLabel: "W15",
+      customTime: "",
+      customSlotBadge: "",
+      themeBgImage: "",
       slot: "morning", weather: "rain", liveTemp: undefined, liveRainProb: undefined,
-      bento: "照燒雞腿便當", bentoList: ["照燒雞腿便當", "學餐自助餐", "校門口乾麵", "便利商店飯糰", "鍋燒意麵配紅茶"],
-      profile: { name: "Xunying", dept: "資傳二 · 設計組", bio: "今天也要準時交作業、不遲到！" },
-      streak: 6, checkedIn: false, hideRoom: false, rainAlert: true, taskFilter: "all",
+      bento: "Pizza",
+      bentoList: [
+        "Pizza", "漢堡薯條", "滷肉飯", "牛肉麵", "壽司",
+        "水餃", "義大利麵", "鹽酥雞", "拉麵", "韓式炸雞",
+        "炸蛋蔥油餅", "雞湯粥", "照燒雞腿便當", "鍋燒意麵"
+      ],
+      profile: { name: "", dept: "", bio: "" },
+      streak: 0, checkedIn: false, hideRoom: false, rainAlert: true, taskFilter: "all",
       colorTheme: { ...COLOR_PRESETS.slate },
       schedule: [
         { time: "08:20 - 10:10", name: "互動腳本製作", room: "A302", status: "now" },
         { time: "10:20 - 12:10", name: "空堂自習時間", room: "圖書館", status: "free" },
         { time: "13:10 - 15:00", name: "介面設計實務", room: "B101", status: "normal" }
       ],
-      members: [
-        { id: 1, name: "小美", status: "剛下課" },
-        { id: 2, name: "阿強", status: "上課中 (15:00)" }
-      ],
-      teamTasks: [
-        { id: 1, title: "整理參考圖與四色色票", owner: "小美", done: true },
-        { id: 2, title: "繪製雙手機線框稿", owner: "阿強", done: true },
-        { id: 3, title: "完成互動腳本 Demo 網頁", owner: "Xunying", done: false }
-      ],
+      members: [],
+      teamTasks: [],
       tasks: [
         { id: 1, title: "腳本企劃書 PDF", due: "剩 2 天截止", urgent: true, done: false },
         { id: 2, title: "介面設計草圖掃描", due: "剩 5 天截止", urgent: false, done: false },
@@ -615,7 +670,8 @@
 
     function loadInitialState() {
       try {
-        const raw = localStorage.getItem("peekShowcaseThreeModeState");
+        localStorage.removeItem("peekShowcaseThreeModeState"); localStorage.removeItem("peekShowcaseThreeModeState_v2"); localStorage.removeItem("peekShowcaseThreeModeState_v3");
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return JSON.parse(JSON.stringify(defaultState));
         return { ...JSON.parse(JSON.stringify(defaultState)), ...JSON.parse(raw) };
       } catch {
@@ -626,8 +682,9 @@
     let state = loadInitialState();
     let editingScheduleIdx = null;
     let editingMemberIdx = null;
+    let editingTaskId = null;
 
-    function saveState() { try { localStorage.setItem("peekShowcaseThreeModeState", JSON.stringify(state)); } catch {} }
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -653,6 +710,58 @@
         switchTab(tabTrigger.dataset.tab);
       }
     });
+
+    function rgbToHex(r, g, b) {
+      return "#" + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0")).join("");
+    }
+    function extractPaletteFromImage(img) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = 24; canvas.height = 24;
+      ctx.drawImage(img, 0, 0, 24, 24);
+      const data = ctx.getImageData(0, 0, 24, 24).data;
+      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2]; count++;
+      }
+      if (!count) return { ...COLOR_PRESETS.slate };
+      const r = rSum / count, g = gSum / count, b = bSum / count;
+      const accent = rgbToHex(r * 0.72, g * 0.72, b * 0.72);
+      const bg = rgbToHex(r * 0.14 + 255 * 0.86, g * 0.14 + 255 * 0.86, b * 0.14 + 255 * 0.86);
+      const sub = rgbToHex(r * 0.25 + 240 * 0.75, g * 0.25 + 240 * 0.75, b * 0.25 + 240 * 0.75);
+      const ink = "#1B1B1B";
+      return { name: "照片取色", bg, card: bg, accent, ink, sub };
+    }
+    function importThemeFromPhoto(e, target) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        if (target === "bg") {
+          state.themeBgImage = dataUrl;
+          render();
+          showToast("已將照片設為背景主題");
+        } else {
+          const img = new Image();
+          img.onload = () => {
+            state.colorTheme = extractPaletteFromImage(img);
+            state.mode = "color";
+            render();
+            showToast("已從照片擷取配色主題");
+          };
+          img.src = dataUrl;
+        }
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    }
+    function clearThemeBackground() {
+      state.themeBgImage = "";
+      render();
+      showToast("已移除照片背景");
+    }
 
     function applyThemeVars(t) {
       const r = document.documentElement.style;
@@ -716,7 +825,7 @@
     function applyStandaloneFromURL() {
       const key = new URLSearchParams(location.search).get("widget"); if (!key) return;
       switchTab("home"); document.body.classList.add("standalone-widget");
-      const names = { class: "課表時鐘小工具", calendar: "日曆小工具", photo: "照片卡小工具", life: "天氣／便當小工具", tasks: "作業倒數小工具" };
+      const names = { class: "課表時鐘小工具", calendar: "日曆小工具", photo: "照片卡小工具", life: "天氣／美食小工具", tasks: "作業倒數小工具" };
       document.getElementById("standaloneLabel").textContent = names[key] || "獨立小工具";
       document.querySelectorAll(".w-card").forEach(card => { card.style.display = card.dataset.widgetKey === key ? "flex" : "none"; });
     }
@@ -729,7 +838,7 @@
       ctx.fillStyle = styles.getPropertyValue("--bg-cream").trim() || "#FFF8F0";
       ctx.font = "900 96px sans-serif"; ctx.fillText(document.getElementById("wClockTime").textContent, 42, 138);
       ctx.font = "800 44px sans-serif"; ctx.fillText(`${primary.name} · ${primary.room}`, 42, 224);
-      ctx.font = "700 30px sans-serif"; ctx.fillText(`${state.profile.name} · Peek Widget`, 42, 310);
+      ctx.font = "700 30px sans-serif"; ctx.fillText(`${state.profile.name || "Peek"} · Peek Widget`, 42, 310);
       const a = document.createElement("a"); a.download = "peek-widget.png"; a.href = canvas.toDataURL("image/png"); a.click();
       showToast("已下載小工具 PNG");
     }
@@ -740,6 +849,16 @@
       if (state.mode === "bw") { clearThemeVars(); modeSummary.textContent = "黑白切換版"; }
       else if (state.mode === "color") { applyThemeVars(state.colorTheme); modeSummary.textContent = "色彩切換版"; }
       else { applyThemeVars(RETRO_THEME); modeSummary.textContent = "復古固定版"; }
+
+      if (state.themeBgImage) {
+        document.body.classList.add("has-theme-bg");
+        document.body.style.backgroundImage = `url(${state.themeBgImage})`;
+        clearThemeBgBtn.style.display = "inline-flex";
+      } else {
+        document.body.classList.remove("has-theme-bg");
+        document.body.style.backgroundImage = "";
+        clearThemeBgBtn.style.display = "none";
+      }
 
       const ct = state.colorTheme;
       cBg.value = ct.bg; cAccent.value = ct.accent; cInk.value = ct.ink; cSub.value = ct.sub;
@@ -754,21 +873,25 @@
       const primaryClass = getPrimaryClass();
       const slotMap = {
         morning: { time: "08:10", badge: "早八出門", detail: `${primaryClass.time || "08:20"} · 剩 10 分鐘` },
-        noon: { time: "11:50", badge: "中午便當", detail: `${primaryClass.time || "13:10"} · 準備吃飯` },
+        noon: { time: "11:50", badge: "中午吃什麼", detail: `${primaryClass.time || "13:10"} · 準備吃飯` },
         afternoon: { time: "15:30", badge: "下午自習", detail: `今日重點 · 教室 ${primaryClass.room}` },
         night: { time: "21:00", badge: "睡前倒數", detail: `明日預告 · 教室 ${primaryClass.room}` }
       };
       const info = slotMap[state.slot];
-      statusTime.textContent = info.time; slotBadgeTop.textContent = info.badge;
+      const displayTime = state.customTime || info.time;
+      const displayBadge = state.customSlotBadge || info.badge;
+      statusTime.textContent = displayTime; slotBadgeTop.textContent = displayBadge;
       document.querySelectorAll(".sim-btn[data-slot]").forEach(btn => btn.classList.toggle("active", btn.dataset.slot === state.slot));
 
       const classCard = document.querySelector('[data-widget-key="class"]');
       classCard.className = `w-card accent size-${state.widgetSize === "s" ? "m" : state.widgetSize}`;
-      wClockTime.textContent = info.time; wClassName.textContent = `${primaryClass.name} · ${primaryClass.room}`; wClassMeta.textContent = info.detail;
+      wClockTime.textContent = displayTime; wClassName.textContent = `${primaryClass.name} · ${primaryClass.room}`; wClassMeta.textContent = info.detail;
 
       const now = new Date();
+      const weekText = state.weekLabel || "W15";
       wDateTitle.textContent = `${now.getMonth() + 1}月${now.getDate()}日`;
-      wWeekLabel.textContent = `星期${["日","一","二","三","四","五","六"][now.getDay()]} · W15`;
+      wWeekLabel.textContent = `星期${["日","一","二","三","四","五","六"][now.getDay()]} · ${weekText}`;
+      weekBadge.textContent = weekText;
       renderMiniCalendar();
 
       const photoBg = document.getElementById("widgetPhotoBg");
@@ -776,7 +899,7 @@
       else { photoBg.style.backgroundImage = ""; photoBg.classList.remove("solid"); wPhotoTitle.textContent = "手繪靈感"; wPhotoSub.textContent = "點一下上傳圖片"; }
 
       const showRainWarning = state.weather === "rain" && state.rainAlert;
-      wLifeTag.textContent = state.slot === "noon" ? "今日便當" : (state.liveTemp !== undefined ? "即時天氣" : "天氣提醒");
+      wLifeTag.textContent = state.slot === "noon" ? "今日吃什麼" : (state.liveTemp !== undefined ? "即時天氣" : "天氣提醒");
       wLifeMain.textContent = state.slot === "noon" ? state.bento : (state.liveTemp !== undefined ? `${state.weather === "rain" ? "降雨" : "晴天"} ${state.liveTemp}°C` : (state.weather === "rain" ? "降雨 80%" : "晴天 24°C"));
       wLifeSub.textContent = state.slot === "noon" ? "點一下隨機換餐點" : (state.liveRainProb !== undefined ? `降雨機率 ${state.liveRainProb}%${showRainWarning ? " · 記得帶傘" : ""}` : (showRainWarning ? "記得帶傘出門" : "適合散步去上課"));
 
@@ -785,7 +908,7 @@
       wHwTitle.textContent = urgentPending ? urgentPending.title : "無待交作業";
       wHwSub.textContent = urgentPending ? urgentPending.due : "好好休息吧";
 
-      lockMainText.textContent = `${info.time} · ${primaryClass.name} ${primaryClass.room}`;
+      lockMainText.textContent = `${displayTime} · ${primaryClass.name} ${primaryClass.room}`;
       lockSubText.textContent = `${wLifeMain.textContent} · 待交 ${state.tasks.filter(t => !t.done).length} 項`;
 
       streakText.textContent = `連續 ${state.streak} 天`;
@@ -796,24 +919,36 @@
       homeGroupPercent.textContent = teamPercent.textContent = pct + "%";
       homeProgressFill.style.width = teamProgressFill.style.width = pct + "%";
       memberCountBadge.textContent = state.members.length + " 人";
-      homeGroupMembers.textContent = state.members.map(m => `${m.name}（${m.status}）`).join(" · ") || "尚未新增組員";
+      homeGroupMembers.textContent = state.members.length ? state.members.map(m => `${m.name}（${m.status}）`).join(" · ") : "尚未新增組員，點此加入";
+      teamCommonFree.textContent = state.members.length ? `目前共 ${state.members.length} 位組員同步中` : "尚未新增組員，點右上「＋ 成員」開始建立";
 
       scheduleList.innerHTML = state.schedule.map((c, idx) => `<div class="timetable-row ${c.status === "now" ? "now" : c.status === "free" ? "free" : ""}" onclick="openScheduleModal(${idx})"><div><div style="font-size:11.5px; opacity:0.85;">${c.time}</div><div style="font-size:15px; font-weight:800;">${c.name}</div></div><div class="row-actions"><span class="badge" style="color:var(--ink-dark);">${state.hideRoom && c.status !== "free" ? "已隱藏" : c.room}</span><button class="sym-btn" type="button">✎</button></div></div>`).join("");
-      membersList.innerHTML = state.members.map((m, idx) => `<div class="member-row"><span style="font-size:12.5px; font-weight:700;">${m.name} · ${m.status}</span><div class="row-actions"><button class="mini-btn" type="button" onclick="showToast('已替 ${m.name} 加油！')">加油</button><button class="sym-btn" type="button" onclick="openMemberModal(${idx})">✎</button></div></div>`).join("");
-      teamTasksList.innerHTML = state.teamTasks.map(task => `<div class="task-item ${task.done ? "done" : ""}"><div><div style="font-size:13px; font-weight:800;">${task.title}</div><div style="font-size:11px;">負責：${task.owner}</div></div><button class="mini-btn" type="button" onclick="toggleTeamTask(${task.id})">${task.done ? "已完成" : "完成"}</button></div>`).join("");
+      membersList.innerHTML = state.members.length
+        ? state.members.map((m, idx) => `<div class="member-row"><span style="font-size:12.5px; font-weight:700;">${m.name} · ${m.status}</span><div class="row-actions"><button class="mini-btn" type="button" onclick="showToast('已替 ${m.name} 加油！')">加油</button><button class="sym-btn" type="button" onclick="openMemberModal(${idx})">✎</button></div></div>`).join("")
+        : `<div style="font-size:12px; opacity:0.7; text-align:center; padding:8px 0;">目前沒有組員紀錄</div>`;
+      teamTasksList.innerHTML = state.teamTasks.length
+        ? state.teamTasks.map(task => `<div class="task-item ${task.done ? "done" : ""}"><div><div style="font-size:13px; font-weight:800;">${task.title}</div><div style="font-size:11px;">負責：${task.owner}</div></div><button class="mini-btn" type="button" onclick="toggleTeamTask(${task.id})">${task.done ? "已完成" : "完成"}</button></div>`).join("")
+        : `<div class="widget widget-soft" style="text-align:center; font-size:12px; opacity:0.75;">尚無分工任務，點上方「＋ 任務」新增</div>`;
 
       const filtered = state.tasks.filter(t => state.taskFilter === "urgent" ? (!t.done && t.urgent) : state.taskFilter === "done" ? t.done : true);
-      tasksList.innerHTML = filtered.length ? filtered.map(t => `<div class="task-item ${t.done ? "done" : ""}" style="border-left:7px solid ${t.done ? "var(--pale-green)" : (t.urgent ? "var(--primary-red)" : "var(--ink-dark)")};"><div><div style="font-size:13.5px; font-weight:800;">${t.title}</div><div style="font-size:11.5px;">${t.done ? "已完成" : t.due}</div></div><button class="mini-btn" type="button" onclick="toggleTaskDone(${t.id})">${t.done ? "還原" : "勾選"}</button></div>`).join("") : `<div class="widget widget-soft" style="text-align:center; font-size:12.5px;">目前沒有符合條件的作業</div>`;
+      tasksList.innerHTML = filtered.length ? filtered.map(t => `<div class="task-item ${t.done ? "done" : ""}" style="cursor:pointer; border-left:7px solid ${t.done ? "var(--pale-green)" : (t.urgent ? "var(--primary-red)" : "var(--ink-dark)")};" onclick="openEditTaskModal(${t.id})"><div><div style="font-size:13.5px; font-weight:800;">${t.title}</div><div style="font-size:11.5px;">${t.done ? "已完成" : t.due}</div></div><div class="row-actions"><button class="sym-btn" type="button" onclick="event.stopPropagation(); openEditTaskModal(${t.id})" title="編輯作業">✎</button><button class="mini-btn" type="button" onclick="event.stopPropagation(); toggleTaskDone(${t.id})">${t.done ? "還原" : "勾選"}</button></div></div>`).join("") : `<div class="widget widget-soft" style="text-align:center; font-size:12.5px;">目前沒有符合條件的作業</div>`;
       document.querySelectorAll(".filter-pill").forEach(p => p.classList.toggle("active", p.dataset.filter === state.taskFilter));
 
-      profileName.textContent = state.profile.name; profileDept.textContent = state.profile.dept; profileBio.textContent = state.profile.bio;
+      profileName.textContent = state.profile.name || "尚未設定暱稱"; profileDept.textContent = state.profile.dept || "點擊編輯系級／學號"; profileBio.textContent = state.profile.bio || "點此設定你的個人簡介或今日目標";
       statStreak.textContent = state.streak; statDoneTasks.textContent = state.tasks.filter(t => t.done).length; statClassCount.textContent = state.schedule.filter(c => c.status !== "free").length;
       bentoCount.textContent = state.bentoList.length; privacyBtn.textContent = state.hideRoom ? "開啟" : "關閉"; rainBtn.textContent = state.rainAlert ? "開啟" : "關閉";
       saveState();
     }
 
+    function openWeekModal() { inputWeekLabel.value = state.weekLabel || "W15"; weekModal.classList.add("open"); }
+    function saveWeekLabel() { state.weekLabel = inputWeekLabel.value.trim() || "W15"; closeModal("weekModal"); render(); showToast("已更新週次為 " + state.weekLabel); }
+
+    function openTopStatusModal() { inputTopTime.value = state.customTime || ""; inputTopBadge.value = state.customSlotBadge || ""; topStatusModal.classList.add("open"); }
+    function saveTopStatus() { state.customTime = inputTopTime.value.trim(); state.customSlotBadge = inputTopBadge.value.trim(); closeModal("topStatusModal"); render(); showToast("已更新頂部時間與狀態"); }
+    function resetTopStatus() { state.customTime = ""; state.customSlotBadge = ""; closeModal("topStatusModal"); render(); showToast("已恢復時段預設值"); }
+
     function openProfileModal() { inputProfileName.value = state.profile.name; inputProfileDept.value = state.profile.dept; inputProfileBio.value = state.profile.bio; profileModal.classList.add("open"); }
-    function saveProfile() { const old = state.profile.name; state.profile = { name: inputProfileName.value.trim() || "Peek 使用者", dept: inputProfileDept.value.trim() || "Student", bio: inputProfileBio.value.trim() || "保持專注" }; state.teamTasks.forEach(t => { if (t.owner === old) t.owner = state.profile.name; }); closeModal("profileModal"); render(); showToast("個人資料已更新"); }
+    function saveProfile() { const old = state.profile.name; state.profile = { name: inputProfileName.value.trim(), dept: inputProfileDept.value.trim(), bio: inputProfileBio.value.trim() }; state.teamTasks.forEach(t => { if (t.owner === old) t.owner = state.profile.name; }); closeModal("profileModal"); render(); showToast("個人資料已更新"); }
     function openBentoModal() { renderBentoTags(); newBentoInput.value = ""; bentoModal.classList.add("open"); }
     function renderBentoTags() { bentoTagsList.innerHTML = state.bentoList.map((item, i) => `<span class="bento-tag">${item}<button type="button" onclick="removeBentoItem(${i})">✕</button></span>`).join(""); }
     function addBentoItem() { const v = newBentoInput.value.trim(); if (!v) return; state.bentoList.push(v); newBentoInput.value = ""; renderBentoTags(); render(); }
@@ -826,8 +961,10 @@
     function deleteMember() { state.members.splice(editingMemberIdx, 1); closeModal("memberModal"); render(); }
     function openTeamTaskModal() { newTeamTaskTitle.value = ""; newTeamTaskOwner.value = state.profile.name; teamTaskModal.classList.add("open"); }
     function saveTeamTask() { const title = newTeamTaskTitle.value.trim(); if (!title) return; state.teamTasks.push({ id: Date.now(), title, owner: newTeamTaskOwner.value.trim() || state.profile.name, done: false }); closeModal("teamTaskModal"); render(); }
-    function openAddTaskModal() { newTaskTitle.value = ""; addTaskModal.classList.add("open"); }
-    function saveNewTask() { const title = newTaskTitle.value.trim(); if (!title) return; const urgent = newTaskUrgent.value === "urgent"; state.tasks.unshift({ id: Date.now(), title, due: urgent ? "24 小時內截止" : "剩 4 天截止", urgent, done: false }); closeModal("addTaskModal"); render(); }
+    function openAddTaskModal() { editingTaskId = null; taskModalTitle.textContent = "新增作業"; newTaskTitle.value = ""; newTaskDue.value = ""; newTaskUrgent.value = "normal"; saveTaskBtn.textContent = "加入清單"; deleteTaskBtn.style.display = "none"; addTaskModal.classList.add("open"); }
+    function openEditTaskModal(id) { const t = state.tasks.find(x => x.id === id); if (!t) return; editingTaskId = id; taskModalTitle.textContent = "編輯作業"; newTaskTitle.value = t.title; newTaskDue.value = t.due; newTaskUrgent.value = t.urgent ? "urgent" : "normal"; saveTaskBtn.textContent = "儲存修改"; deleteTaskBtn.style.display = "block"; addTaskModal.classList.add("open"); }
+    function saveNewTask() { const title = newTaskTitle.value.trim(); if (!title) return showToast("請輸入作業名稱"); const urgent = newTaskUrgent.value === "urgent"; const due = newTaskDue.value.trim() || (urgent ? "24 小時內截止" : "剩 4 天截止"); if (editingTaskId === null) { state.tasks.unshift({ id: Date.now(), title, due, urgent, done: false }); showToast("已新增作業"); } else { const t = state.tasks.find(x => x.id === editingTaskId); if (t) { t.title = title; t.due = due; t.urgent = urgent; } showToast("作業已更新"); } closeModal("addTaskModal"); render(); }
+    function deleteTask() { if (editingTaskId === null) return; state.tasks = state.tasks.filter(x => x.id !== editingTaskId); editingTaskId = null; closeModal("addTaskModal"); render(); showToast("已刪除作業"); }
     function toggleTeamTask(id) { const t = state.teamTasks.find(x => x.id === id); if (t) { t.done = !t.done; render(); } }
     function toggleTaskDone(id) { const t = state.tasks.find(x => x.id === id); if (t) { t.done = !t.done; render(); } }
     function setTaskFilter(f) { state.taskFilter = f; render(); }
@@ -836,8 +973,8 @@
     function handleLifeClick() { if (state.slot === "noon") { let c = 0; const timer = setInterval(() => { state.bento = state.bentoList[Math.floor(Math.random() * state.bentoList.length)]; render(); if (++c >= 8) { clearInterval(timer); showToast("抽中：" + state.bento); } }, 80); } else { updateLiveWeather(); } }
     function exportBackup() { navigator.clipboard?.writeText(JSON.stringify(state)).then(() => showToast("已複製備份 JSON")).catch(() => showToast("無法複製")); }
     function toggleSetting(k) { state[k] = !state[k]; render(); }
-    function setTimeSlot(s) { state.slot = s; render(); }
-    function resetDemo() { state = JSON.parse(JSON.stringify(defaultState)); try { localStorage.removeItem("peekShowcaseThreeModeState"); } catch {} exitStandalone(); switchTab("home"); render(); showToast("已重置 Demo"); }
+    function setTimeSlot(s) { state.slot = s; state.customTime = ""; state.customSlotBadge = ""; render(); }
+    function resetDemo() { state = JSON.parse(JSON.stringify(defaultState)); try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem("peekShowcaseThreeModeState"); localStorage.removeItem("peekShowcaseThreeModeState_v2"); localStorage.removeItem("peekShowcaseThreeModeState_v3"); } catch {} exitStandalone(); switchTab("home"); render(); showToast("已重置 Demo"); }
 
     window.addEventListener("DOMContentLoaded", () => {
       render();
